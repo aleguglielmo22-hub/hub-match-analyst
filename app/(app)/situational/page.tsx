@@ -12,6 +12,7 @@ import {
   parseSituationalFiltersFromSearchParams,
 } from "@/lib/schemas/situational-filters";
 import { LinkPendingIcon } from "@/components/app/link-pending-icon";
+import { TrainingTabs } from "@/components/youcoach/training-tabs";
 
 export const metadata = {
   title: "Training · AG Workspace",
@@ -51,6 +52,7 @@ export default async function SituationalPage({
           </Link>
         }
       />
+      <TrainingTabs active="miei" />
 
       <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <SituationalFiltersSidebar

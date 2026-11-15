@@ -45,6 +45,8 @@ export const BACKUP_TABLES = [
   // Eventi importanti della partita (0020) e statistiche importate (0021).
   { name: "match_key_events", orderBy: ["id"] },
   { name: "stat_sets", orderBy: ["id"] },
+  // Esercizi YouCoach (0030): testi e link; le immagini si riscaricano dal link.
+  { name: "youcoach_drills", orderBy: ["id"] },
 ] as const;
 
 export type BackupTableName = (typeof BACKUP_TABLES)[number]["name"];

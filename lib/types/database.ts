@@ -2646,6 +2646,129 @@ export type Database = {
           },
         ]
       }
+      youcoach_drills: {
+        Row: {
+          area_gioco: string | null
+          categoria: string | null
+          consigli: string | null
+          contenuto_completo: boolean
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          descrizione: string | null
+          difficolta: string | null
+          durata_minuti: number | null
+          fasce_eta: string[]
+          giocatori: string | null
+          id: string
+          immagini: Json
+          importato_il: string
+          materiale: string[]
+          mezzo_operativo: string | null
+          note_utente: string | null
+          obiettivi_secondari: string[]
+          obiettivo: string | null
+          organizzazione: string | null
+          regole: string | null
+          serie: string | null
+          slug: string
+          sommario: string | null
+          source_url: string
+          tag_utente: string[]
+          tipo: string
+          titolo: string
+          updated_at: string
+          varianti: string | null
+          video_urls: string[]
+          workspace_id: string
+        }
+        Insert: {
+          area_gioco?: string | null
+          categoria?: string | null
+          consigli?: string | null
+          contenuto_completo?: boolean
+          created_at?: string
+          created_by: string
+          deleted_at?: string | null
+          descrizione?: string | null
+          difficolta?: string | null
+          durata_minuti?: number | null
+          fasce_eta?: string[]
+          giocatori?: string | null
+          id?: string
+          immagini?: Json
+          importato_il?: string
+          materiale?: string[]
+          mezzo_operativo?: string | null
+          note_utente?: string | null
+          obiettivi_secondari?: string[]
+          obiettivo?: string | null
+          organizzazione?: string | null
+          regole?: string | null
+          serie?: string | null
+          slug: string
+          sommario?: string | null
+          source_url: string
+          tag_utente?: string[]
+          tipo: string
+          titolo: string
+          updated_at?: string
+          varianti?: string | null
+          video_urls?: string[]
+          workspace_id: string
+        }
+        Update: {
+          area_gioco?: string | null
+          categoria?: string | null
+          consigli?: string | null
+          contenuto_completo?: boolean
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          descrizione?: string | null
+          difficolta?: string | null
+          durata_minuti?: number | null
+          fasce_eta?: string[]
+          giocatori?: string | null
+          id?: string
+          immagini?: Json
+          importato_il?: string
+          materiale?: string[]
+          mezzo_operativo?: string | null
+          note_utente?: string | null
+          obiettivi_secondari?: string[]
+          obiettivo?: string | null
+          organizzazione?: string | null
+          regole?: string | null
+          serie?: string | null
+          slug?: string
+          sommario?: string | null
+          source_url?: string
+          tag_utente?: string[]
+          tipo?: string
+          titolo?: string
+          updated_at?: string
+          varianti?: string | null
+          video_urls?: string[]
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "youcoach_drills_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "youcoach_drills_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       tag_events_view: {

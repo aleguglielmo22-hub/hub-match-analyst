@@ -46,3 +46,6 @@ next-env.d.ts
 
 # stato locale della Supabase CLI
 supabase/.temp/
+
+# Cache locale importazione YouCoach
+.youcoach-cache/

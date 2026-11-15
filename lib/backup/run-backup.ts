@@ -189,6 +189,9 @@ export async function prepareBackup(): Promise<BackupPlan> {
         const listed = await listBucketRecursive(supabase, bucket, String(w.id));
         objects += listed.length;
         for (const obj of listed) {
+          // Immagini degli esercizi YouCoach: non fanno parte del backup (sono
+          // riscaricabili dal link originale salvato in ogni esercizio).
+          if (bucket === "archivio" && obj.path.startsWith(`${w.id}/youcoach/`)) continue;
           if (known[bucket].has(obj.path)) {
             // File registrato senza dimensione in tabella (anteprime): la prende dall'elenco.
             const entry = files.find((f) => f.bucket === bucket && f.path === obj.path);
