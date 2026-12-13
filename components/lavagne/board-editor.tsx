@@ -9,7 +9,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft, Circle, Copy, ImageDown, Lock, LockOpen, Minus, MousePointer2, MoveUpRight, PanelRight, Pause, Play, Plus,
   Redo2, RectangleHorizontal, RotateCw, Trash2, Type, Undo2, User, UserSquare, Users,
@@ -58,6 +58,8 @@ function shiftItem(it: BItem, d: Pt): BItem {
   return { ...it, a: s(it.a), b: s(it.b), c: it.c ? s(it.c) : undefined, via: it.via?.map(s) };
 }
 
+const subscribeResize = (cb: () => void) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); };
+
 const ptsAttr = (pts: Pt[]) => pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
 
 export function BoardEditor({ initial }: { initial: Board }) {
@@ -73,7 +75,10 @@ export function BoardEditor({ initial }: { initial: Board }) {
   const [color, setColor] = useState(PALETTE[6]);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
-  const [panel, setPanel] = useState(true);
+  // schermi stretti (iPad in verticale, telefono): il pannello si apre sopra il campo, chiuso all'inizio
+  const narrow = useSyncExternalStore(subscribeResize, () => window.innerWidth < 1280, () => false);
+  const [panelChoice, setPanel] = useState<boolean | null>(null);
+  const panel = panelChoice ?? !narrow;
   const [saveState, setSaveState] = useState<"saved" | "dirty" | "saving" | "error">("saved");
   const [error, setError] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -485,12 +490,12 @@ export function BoardEditor({ initial }: { initial: Board }) {
           <Button variant="ghost" size="icon-lg" className="text-white hover:bg-white/10" onClick={redo} aria-label="Ripeti" title="Ripeti"><Redo2 /></Button>
           <Button variant="ghost" size="icon-lg" className="text-white hover:bg-white/10" onClick={() => mutate((b) => ({ ...b, orient: b.orient === "h" ? "v" : "h" }), false)} aria-label="Ruota il campo" title="Campo in verticale / in orizzontale"><RotateCw /></Button>
           <Button variant="ghost" size="icon-lg" className="text-white hover:bg-white/10" onClick={() => void downloadPng()} aria-label="Scarica immagine" title="Scarica l'immagine di questo fotogramma"><ImageDown /></Button>
-          <Button variant="ghost" size="icon-lg" className={cn("text-white hover:bg-white/10", panel && "bg-white/10")} onClick={() => setPanel((o) => !o)} aria-label="Pannello" aria-pressed={panel} title="Mostra o nascondi il pannello"><PanelRight /></Button>
+          <Button variant="ghost" size="icon-lg" className={cn("text-white hover:bg-white/10", panel && "bg-white/10")} onClick={() => setPanel(!panel)} aria-label="Pannello" aria-pressed={panel} title="Mostra o nascondi il pannello"><PanelRight /></Button>
         </div>
       </div>
       {error && <p role="alert" className="bg-red-950 px-3 py-1.5 text-xs text-red-200">{error}</p>}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {/* Strumenti */}
         <div role="toolbar" aria-label="Strumenti" aria-orientation="vertical" className="flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-white/10 py-2">
           {TOOLS.map((o) => (
@@ -546,14 +551,14 @@ export function BoardEditor({ initial }: { initial: Board }) {
               ))}
             </g>
           </svg>
-          <p className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-white/50">
+          <p className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-white/50 max-lg:hidden">
             {playing ? "Riproduzione…" : tool === "select" ? "Tocca per scegliere · trascina per spostare · il pallone lasciato su un giocatore gli resta attaccato" : `${TOOLS.find((o) => o.id === tool)?.label}: tocca il campo${tool === "arrow" || tool === "zone" ? " e trascina" : ""}`}
           </p>
         </div>
 
         {/* Pannello */}
         {panel && (
-          <aside aria-label="Proprietà" className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-white/10 p-3 text-xs">
+          <aside aria-label="Proprietà" className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-white/10 p-3 text-xs max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-20 max-xl:bg-[#0d1410]/95 max-xl:shadow-2xl max-xl:backdrop-blur">
             {selected ? (
               <SelectedPanel
                 item={selected}

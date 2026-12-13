@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { SidebarFrame, SIDEBAR_COOKIE } from "@/components/app/sidebar-frame";
 import { getAuthUser, getCurrentWorkspace } from "@/lib/supabase/queries";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { MobileHeader } from "@/components/app/mobile-header";
@@ -37,14 +39,16 @@ export default async function AppLayout({
   const workspace = await getCurrentWorkspace().catch(() => null);
   const email = user.email ?? "Utente";
   const isOwner = workspace?.isOwner ?? false;
+  const sidebarClosed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "closed";
 
   return (
     <GlobalSearchProvider>
       <div className="flex flex-1 min-h-0">
-        <AppSidebar
-          email={email}
+        <SidebarFrame
+          initialCollapsed={sidebarClosed}
           isOwner={isOwner}
           className="hidden md:flex"
+          full={<AppSidebar email={email} isOwner={isOwner} className="h-full" />}
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <MobileHeader
