@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Lavagne tattiche (con molti fotogrammi) salvate dall'iPad: fino a 4 MB (limite della tabella, 0032).
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   // Ottimizzazione immagini solo per i file del marchio (public/brand).
   images: {
     localPatterns: [{ pathname: "/brand/**", search: "" }],

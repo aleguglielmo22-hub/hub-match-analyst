@@ -665,6 +665,48 @@ export type Database = {
           },
         ]
       }
+      lavagne: {
+        Row: {
+          cartella: string | null
+          created_at: string
+          created_by: string
+          dati: Json
+          deleted_at: string | null
+          id: string
+          modello: boolean
+          modificata_il: string
+          nome: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          cartella?: string | null
+          created_at?: string
+          created_by: string
+          dati: Json
+          deleted_at?: string | null
+          id: string
+          modello?: boolean
+          modificata_il?: string
+          nome: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          cartella?: string | null
+          created_at?: string
+          created_by?: string
+          dati?: Json
+          deleted_at?: string | null
+          id?: string
+          modello?: boolean
+          modificata_il?: string
+          nome?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       match_action_subtags: {
         Row: {
           action_id: string
@@ -987,6 +1029,7 @@ export type Database = {
           preferred_team_id: string | null
           season_id: string | null
           second_half_start_ms: number | null
+          tipo: string
           titolo: string | null
           updated_at: string
           video_codec: string | null
@@ -1022,6 +1065,7 @@ export type Database = {
           preferred_team_id?: string | null
           season_id?: string | null
           second_half_start_ms?: number | null
+          tipo?: string
           titolo?: string | null
           updated_at?: string
           video_codec?: string | null
@@ -1057,6 +1101,7 @@ export type Database = {
           preferred_team_id?: string | null
           season_id?: string | null
           second_half_start_ms?: number | null
+          tipo?: string
           titolo?: string | null
           updated_at?: string
           video_codec?: string | null

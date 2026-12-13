@@ -47,6 +47,8 @@ export const BACKUP_TABLES = [
   { name: "stat_sets", orderBy: ["id"] },
   // Esercizi YouCoach (0030): testi e link; le immagini si riscaricano dal link.
   { name: "youcoach_drills", orderBy: ["id"] },
+  // Lavagne tattiche condivise con AG Studio (0032).
+  { name: "lavagne", orderBy: ["id"] },
 ] as const;
 
 export type BackupTableName = (typeof BACKUP_TABLES)[number]["name"];

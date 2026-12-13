@@ -1,6 +1,7 @@
 import {
   Archive,
   Brain,
+  Presentation,
   LayoutDashboard,
   Settings,
   Target,
@@ -39,6 +40,7 @@ export const NAV: NavItem[] = [
   { href: "/scouting", label: "Scouting DB", shortLabel: "Scouting", icon: Users, inBottomNav: true },
   { href: "/set-pieces", label: "Set Pieces DB", shortLabel: "Set Pieces", icon: Target, inBottomNav: true },
   { href: "/situational", label: "Training", shortLabel: "Training", icon: Brain, inBottomNav: true },
+  { href: "/lavagne", label: "Lavagna", shortLabel: "Lavagna", icon: Presentation },
   { href: "/archivio", label: "Cloud", shortLabel: "Cloud", icon: Archive, inBottomNav: true },
   { href: "/cestino", label: "Cestino", icon: Trash2 },
   {
