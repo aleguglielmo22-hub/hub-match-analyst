@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { SidebarFrame, SIDEBAR_COOKIE } from "@/components/app/sidebar-frame";
-import { getAuthUser, getCurrentWorkspace } from "@/lib/supabase/queries";
+import { getAccountAccess, getAuthUser, getCurrentWorkspace } from "@/lib/supabase/queries";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { MobileHeader } from "@/components/app/mobile-header";
 import { MobileBottomNav } from "@/components/app/mobile-bottom-nav";
@@ -9,12 +9,12 @@ import { DraftsCleanup } from "@/components/forms/drafts-cleanup";
 import { GlobalSearchProvider } from "@/components/search/global-search";
 import { MissingConfigNotice } from "@/components/app/missing-config-notice";
 import { getSupabaseConfig } from "@/lib/supabase/config";
-import { ACCESS_DENIED_PARAM, isEmailAllowed } from "@/lib/auth/allowlist";
+import { ACCESS_DENIED_PARAM } from "@/lib/auth/allowlist";
 
 /**
  * Layout autenticato: sidebar (desktop) o drawer (mobile) + area contenuto.
  * Tutta la zona (app) richiede sessione: in assenza di utente forziamo /login.
- * Solo gli account in lib/auth/allowlist.ts possono entrare.
+ * Solo gli account ammessi dal database possono entrare (lib/auth/allowlist.ts).
  */
 export default async function AppLayout({
   children,
@@ -31,7 +31,7 @@ export default async function AppLayout({
   }
   // Seconda barriera (la prima è proxy.ts): account non autorizzato → login.
   // Il proxy, su /login, chiude la sessione e mostra il messaggio.
-  if (!isEmailAllowed(user.email)) {
+  if ((await getAccountAccess()) === "denied") {
     redirect(`/login?errore=${ACCESS_DENIED_PARAM}`);
   }
 

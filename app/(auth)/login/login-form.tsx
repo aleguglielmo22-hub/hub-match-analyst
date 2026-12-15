@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, Loader2, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
@@ -12,11 +13,12 @@ import {
 } from "@/lib/supabase/config";
 import { loginErrorMessage } from "@/lib/auth/login-errors";
 import { safeNextPath } from "@/lib/auth/next-path";
+import { LINK_INVALID_MESSAGE, LINK_INVALID_PARAM } from "@/lib/auth/auth-links";
 import { focusNextFieldOnEnter } from "@/lib/forms/enter-key";
 import {
   ACCESS_DENIED_MESSAGE,
   ACCESS_DENIED_PARAM,
-  isEmailAllowed,
+  accessFromRpc,
 } from "@/lib/auth/allowlist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +38,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
   const accessDenied = searchParams.get("errore") === ACCESS_DENIED_PARAM;
+  const linkInvalid = searchParams.get("errore") === LINK_INVALID_PARAM;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,7 +64,11 @@ export function LoginForm() {
         return;
       }
       // Account esistente ma non autorizzato: sessione chiusa subito.
-      if (!isEmailAllowed(data.user?.email)) {
+      const access = accessFromRpc(
+        await supabase.rpc("account_consentito"),
+        data.user?.email,
+      );
+      if (access === "denied") {
         await supabase.auth.signOut({ scope: "local" });
         toast.error("Accesso negato", { description: ACCESS_DENIED_MESSAGE });
         setLoading(false);
@@ -91,7 +98,7 @@ export function LoginForm() {
           Accedi
         </CardTitle>
         <CardDescription className="text-sm">
-          Accesso riservato con email e password.
+          Accedi con email e password.
         </CardDescription>
       </CardHeader>
 
@@ -102,6 +109,14 @@ export function LoginForm() {
             className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-muted-foreground"
           >
             {ACCESS_DENIED_MESSAGE}
+          </p>
+        )}
+        {linkInvalid && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-muted-foreground"
+          >
+            {LINK_INVALID_MESSAGE}
           </p>
         )}
         {configMissing && (
@@ -138,7 +153,16 @@ export function LoginForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <Link
+                href="/password-dimenticata"
+                tabIndex={-1}
+                className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+              >
+                Password dimenticata?
+              </Link>
+            </div>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -176,6 +200,12 @@ export function LoginForm() {
             )}
           </Button>
         </form>
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          Non hai un account?{" "}
+          <Link href="/registrati" className="text-primary-text underline-offset-4 hover:underline">
+            Registrati
+          </Link>
+        </p>
       </CardContent>
     </Card>
   );

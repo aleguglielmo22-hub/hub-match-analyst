@@ -2834,6 +2834,7 @@ export type Database = {
       }
     }
     Functions: {
+      account_consentito: { Args: never; Returns: boolean }
       current_user_owned_workspaces: { Args: never; Returns: string[] }
       current_user_workspaces: { Args: never; Returns: string[] }
       merge_lookup: {

@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { ACCESS_DENIED_MESSAGE, isEmailAllowed } from "@/lib/auth/allowlist";
+import { ACCESS_DENIED_MESSAGE, accessFromRpc, type AccessDecision } from "@/lib/auth/allowlist";
 
 /**
  * Utente verificato con Supabase (getUser = controllo del token sul server Auth),
@@ -17,6 +17,17 @@ export const getAuthUser = cache(async () => {
 });
 
 /**
+ * L'account collegato è ammesso? (database, migrazione 0033; vedi allowlist.ts)
+ * Una sola chiamata per richiesta, condivisa da layout, pagine e azioni.
+ */
+export const getAccountAccess = cache(async (): Promise<AccessDecision> => {
+  const user = await getAuthUser();
+  if (!user) return "denied";
+  const supabase = await createClient();
+  return accessFromRpc(await supabase.rpc("account_consentito"), user.email);
+});
+
+/**
  * Workspace dell'utente loggato (assumiamo un solo workspace attivo per utente).
  * Cached per-richiesta con React `cache`.
  * Ritorna null se non c'è utente o membership; lancia un errore se il DB non risponde.
@@ -26,7 +37,7 @@ export const getAuthUser = cache(async () => {
 export const getCurrentWorkspace = cache(async () => {
   const user = await getAuthUser();
   if (!user) return null;
-  if (!isEmailAllowed(user.email)) {
+  if ((await getAccountAccess()) === "denied") {
     console.warn(`[Accesso] Operazione rifiutata, account non autorizzato: ${user.id}`);
     throw new Error(ACCESS_DENIED_MESSAGE);
   }

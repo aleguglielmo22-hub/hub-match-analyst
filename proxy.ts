@@ -15,6 +15,8 @@ const PROTECTED_PREFIXES = [
   "/archivio",
   "/cestino",
   "/impostazioni",
+  // Nuova password: serve la sessione aperta dal link dell'email.
+  "/reimposta-password",
 ];
 
 const isProtected = (pathname: string) =>
@@ -23,7 +25,7 @@ const isProtected = (pathname: string) =>
 /**
  * Rotte solo-anonimo: se sei già loggato vieni rimbalzato sulla dashboard.
  */
-const ANON_ONLY_PATHS = ["/login"];
+const ANON_ONLY_PATHS = ["/login", "/registrati", "/password-dimenticata"];
 
 /** Keep-alive: deve restare com'è, senza controllo dell'account. */
 const KEEP_ALIVE_PATH = "/api/keep-alive";

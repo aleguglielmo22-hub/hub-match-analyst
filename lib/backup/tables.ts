@@ -4,6 +4,13 @@
  * Ordine = ordine di ripristino (prima le tabelle referenziate dalle foreign key).
  * `orderBy` = chiave primaria, per una paginazione stabile a blocchi.
  */
+/**
+ * Tabelle volutamente escluse: non contengono dati dell'utente e dalle app non
+ * si leggono (regole del database senza permessi). Si gestiscono dal pannello
+ * di Supabase. Migrazione 0033: chi può registrarsi ed entrare.
+ */
+export const NOT_IN_BACKUP = ["accessi_consentiti", "impostazioni_accesso"] as const;
+
 export const BACKUP_TABLES = [
   { name: "profiles", orderBy: ["id"] },
   { name: "workspaces", orderBy: ["id"] },
