@@ -8,9 +8,8 @@
  * passasse dall'app: qui serve solo a mostrare il messaggio e chiudere la
  * sessione.
  *
- * Finché la 0033 non è applicata, la funzione non esiste: si usa la lista di
- * riserva qui sotto, così il sito funziona anche se il codice arriva prima
- * della migrazione.
+ * La lista qui sotto NON decide più l'accesso al sito (piano di vendita, V1):
+ * resta solo perché AG Tag (apps/ag-tag, da non modificare) la importa.
  *
  * Il controllo avviene in proxy.ts (prima di qualsiasi pagina), nel layout di
  * app/(app), in getCurrentWorkspace (azioni server e caricamenti) e dopo il
@@ -31,7 +30,7 @@ export function normalizeEmail(email: string): string {
 
 const allowed = new Set(ALLOWED_EMAILS.map(normalizeEmail));
 
-/** Lista di riserva (solo finché la migrazione 0033 non è applicata). */
+/** Usata solo da AG Tag (apps/ag-tag/src/main/supabase.ts); il sito non la usa più. */
 export function isEmailAllowed(email: string | null | undefined): boolean {
   if (!email) return false;
   return allowed.has(normalizeEmail(email));
@@ -45,9 +44,6 @@ type RpcResult = {
   error: { code?: string | null; message?: string | null } | null;
 };
 
-/** Codici di "funzione inesistente" (PostgREST e Postgres): 0033 non ancora applicata. */
-const MISSING_FUNCTION_CODES = new Set(["PGRST202", "42883"]);
-
 /**
  * Traduce la risposta di `account_consentito()` in una decisione.
  * Un errore del server NON chiude la sessione ("unknown"): i dati restano
@@ -55,14 +51,10 @@ const MISSING_FUNCTION_CODES = new Set(["PGRST202", "42883"]);
  */
 export function accessFromRpc(
   res: RpcResult,
-  email: string | null | undefined,
 ): AccessDecision {
-  if (res.error) {
-    if (res.error.code && MISSING_FUNCTION_CODES.has(res.error.code)) {
-      return isEmailAllowed(email) ? "allowed" : "denied";
-    }
-    return "unknown";
-  }
+  // Qualsiasi errore (anche funzione mancante): nessuna decisione. I dati
+  // restano protetti dalle regole del database.
+  if (res.error) return "unknown";
   if (res.data === true) return "allowed";
   if (res.data === false) return "denied";
   return "unknown";

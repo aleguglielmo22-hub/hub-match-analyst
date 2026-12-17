@@ -53,7 +53,7 @@ export function LoginForm() {
     const cleanEmail = email.trim().toLowerCase();
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
       });
@@ -64,10 +64,7 @@ export function LoginForm() {
         return;
       }
       // Account esistente ma non autorizzato: sessione chiusa subito.
-      const access = accessFromRpc(
-        await supabase.rpc("account_consentito"),
-        data.user?.email,
-      );
+      const access = accessFromRpc(await supabase.rpc("account_consentito"));
       if (access === "denied") {
         await supabase.auth.signOut({ scope: "local" });
         toast.error("Accesso negato", { description: ACCESS_DENIED_MESSAGE });

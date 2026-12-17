@@ -24,7 +24,7 @@ export const getAccountAccess = cache(async (): Promise<AccessDecision> => {
   const user = await getAuthUser();
   if (!user) return "denied";
   const supabase = await createClient();
-  return accessFromRpc(await supabase.rpc("account_consentito"), user.email);
+  return accessFromRpc(await supabase.rpc("account_consentito"));
 });
 
 /**

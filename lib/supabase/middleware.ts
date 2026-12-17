@@ -55,7 +55,7 @@ export async function updateSession(
 
   const denied =
     user && enforceAllowlist
-      ? accessFromRpc(await supabase.rpc("account_consentito"), user.email) === "denied"
+      ? accessFromRpc(await supabase.rpc("account_consentito")) === "denied"
       : false;
 
   if (user && denied) {
