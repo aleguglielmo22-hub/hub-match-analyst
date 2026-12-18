@@ -8,14 +8,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronUp, CloudOff, Loader2, Play, Radio, Square, Trash2, Undo2, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Plus, ChevronUp, CloudOff, Loader2, Play, Radio, Square, Trash2, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { groupSideOf, sideForEvent, toggleSubtag, type CodingEventRow, type PanelData, type Side } from "@/lib/live/coding";
 import { gameTimeAt } from "@/lib/live/game-clock";
 import { cancelLast, closeAll, closeLast, isOpen, openList, pressEvent, type Close } from "@/lib/live/tagging";
 import { ackOps, addClosed, clockOf, isLiveSession, markHalf, newSession, removeAction, setSubtags, type LiveSession } from "@/lib/live/session";
-import { getLiveSetup, setLivePreferredSide, syncLiveOps, type LiveMatchItem, type LiveSetup } from "@/app/(app)/dal-vivo/actions";
+import { createLiveMatch, getLiveSetup, listLiveLookups, setLivePreferredSide, syncLiveOps, type LiveLookups, type LiveMatchItem, type LiveSetup } from "@/app/(app)/dal-vivo/actions";
 
 const STORE = "ag-live-session-v1";
 const newId = () => crypto.randomUUID();
@@ -41,7 +41,10 @@ function store(s: LiveSession | null) {
   } catch { /* spazio pieno o modalità privata: resta in memoria finché la pagina è aperta */ }
 }
 
-export function LiveTagger({ matches }: { matches: LiveMatchItem[] }) {
+export function LiveTagger({ matches: initialMatches }: { matches: LiveMatchItem[] }) {
+  // le partite create qui si aggiungono in cima all'elenco
+  const [matches, setMatches] = useState(initialMatches);
+  const [creating, setCreating] = useState(initialMatches.length === 0);
   // sessione rimasta sul dispositivo (pagina ricaricata, Safari chiuso): si riprende da dove era
   // (questa pagina si disegna solo nel browser: vedi live-tagger-client.tsx)
   const [session, setSessionState] = useState<LiveSession | null>(loadStored);
@@ -199,16 +202,24 @@ export function LiveTagger({ matches }: { matches: LiveMatchItem[] }) {
             <p className="text-sm text-muted-foreground">In tribuna o davanti alla TV, senza video. Le azioni arrivano nella partita di AG Studio: quando avrai il video si allineano con «Sposta tutte le azioni».</p>
           </div>
         </header>
-        {matches.length === 0 ? <p className="text-muted-foreground">Nessuna partita in Archivio: creala prima in AG Studio (o nel Workspace).</p> : (
-          <label className="space-y-1.5">
-            <span className="text-sm font-medium">Partita</span>
-            <select value={matchId} onChange={(e) => { setMatchId(e.target.value); setSetup(null); setError(null); }} className="h-12 w-full rounded-xl border border-border bg-card px-3 text-base">
-              {matches.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
-          </label>
+        {creating ? (
+          <NewMatchForm
+            onCancel={matches.length ? () => setCreating(false) : undefined}
+            onCreated={(m) => { setMatches((l) => [m, ...l.filter((x) => x.id !== m.id)]); setSetup(null); setMatchId(m.id); setError(null); setCreating(false); }}
+          />
+        ) : (
+          <div className="space-y-2">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium">Partita</span>
+              <select value={matchId} onChange={(e) => { setMatchId(e.target.value); setSetup(null); setError(null); }} className="h-12 w-full rounded-xl border border-border bg-card px-3 text-base">
+                {matches.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            </label>
+            <Button size="lg" variant="outline" className="h-12 w-full" onClick={() => setCreating(true)}><Plus className="mr-2 size-4" /> Nuova partita</Button>
+          </div>
         )}
-        {matchId && !setup && !error && <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Carico la partita…</p>}
-        {setup && (
+        {!creating && matchId && !setup && !error && <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Carico la partita…</p>}
+        {!creating && setup && (
           <>
             {setup.panels.length === 0 ? (
               <p className="rounded-xl border border-border bg-card p-4">Non c&apos;è ancora un pannello di eventi. Apri AG Studio una volta (scheda Codifica): crea da solo il pannello con i tuoi 13 eventi.</p>
@@ -389,5 +400,96 @@ export function LiveTagger({ matches }: { matches: LiveMatchItem[] }) {
       </section>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
+  );
+}
+
+/** Partita nuova creata dall'iPad: squadre e competizione si scelgono dall'elenco o si scrivono (se non esistono, nascono). */
+function NewMatchForm({ onCreated, onCancel }: { onCreated: (m: LiveMatchItem) => void; onCancel?: () => void }) {
+  const [lookups, setLookups] = useState<LiveLookups | null>(null);
+  const [home, setHome] = useState("");
+  const [away, setAway] = useState("");
+  const [date, setDate] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }));
+  const [competition, setCompetition] = useState("");
+  const [seasonId, setSeasonId] = useState("");
+  const [mySide, setMySide] = useState<Side | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    listLiveLookups()
+      .then((l) => { if (alive) { setLookups(l); setSeasonId(l.seasons[0]?.id ?? ""); } })
+      .catch(() => { if (alive) setLookups({ teams: [], competitions: [], seasons: [] }); });
+    return () => { alive = false; };
+  }, []);
+
+  const known = (name: string, list: { nome: string }[]) => !name.trim() || list.some((t) => t.nome.trim().toLowerCase() === name.trim().toLowerCase());
+  const ready = home.trim() && away.trim() && home.trim().toLowerCase() !== away.trim().toLowerCase() && mySide;
+
+  async function create() {
+    if (!ready || !mySide) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const m = await createLiveMatch({ home, away, date: date || null, competition: competition.trim() || null, seasonId: seasonId || null, mySide });
+      onCreated(m);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Partita non creata. Serve la connessione: riprova quando c'è rete.");
+    } finally { setBusy(false); }
+  }
+
+  const field = "h-12 w-full rounded-xl border border-border bg-card px-3 text-base";
+  const teams = lookups?.teams ?? [];
+  return (
+    <section aria-label="Nuova partita" className="space-y-3 rounded-xl border border-border bg-card/50 p-4">
+      <h2 className="text-lg font-semibold">Nuova partita</h2>
+      <datalist id="live-teams">{teams.map((t) => <option key={t.id} value={t.nome} />)}</datalist>
+      <datalist id="live-competitions">{(lookups?.competitions ?? []).map((c) => <option key={c.id} value={c.nome} />)}</datalist>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1">
+          <span className="text-sm font-medium">Squadra di casa</span>
+          <input list="live-teams" value={home} onChange={(e) => setHome(e.target.value)} maxLength={100} placeholder="Scegli o scrivi" className={field} autoComplete="off" />
+          {lookups && !known(home, teams) && <span className="text-xs text-muted-foreground">Nuova squadra: verrà creata</span>}
+        </label>
+        <label className="space-y-1">
+          <span className="text-sm font-medium">Squadra ospite</span>
+          <input list="live-teams" value={away} onChange={(e) => setAway(e.target.value)} maxLength={100} placeholder="Scegli o scrivi" className={field} autoComplete="off" />
+          {lookups && !known(away, teams) && <span className="text-xs text-muted-foreground">Nuova squadra: verrà creata</span>}
+        </label>
+        <label className="space-y-1">
+          <span className="text-sm font-medium">Data</span>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-sm font-medium">Competizione (facoltativa)</span>
+          <input list="live-competitions" value={competition} onChange={(e) => setCompetition(e.target.value)} maxLength={100} placeholder="Es. Serie A" className={field} autoComplete="off" />
+        </label>
+        {(lookups?.seasons.length ?? 0) > 0 && (
+          <label className="space-y-1 sm:col-span-2">
+            <span className="text-sm font-medium">Stagione</span>
+            <select value={seasonId} onChange={(e) => setSeasonId(e.target.value)} className={field}>
+              <option value="">Nessuna</option>
+              {lookups!.seasons.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="space-y-1">
+        <span className="text-sm font-medium">La tua squadra</span>
+        <div className="grid grid-cols-2 gap-2">
+          {(["home", "away"] as const).map((sd) => (
+            <button key={sd} type="button" aria-pressed={mySide === sd} onClick={() => setMySide(sd)} className={cn("h-12 truncate rounded-xl border px-3 text-base font-semibold", mySide === sd ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
+              {(sd === "home" ? home : away).trim() || (sd === "home" ? "Casa" : "Ospite")}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2">
+        <Button size="lg" className="h-12 flex-1" disabled={!ready || busy} onClick={() => void create()}>{busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Plus className="mr-2 size-4" />} Crea la partita</Button>
+        {onCancel && <Button size="lg" variant="outline" className="h-12" onClick={onCancel}>Annulla</Button>}
+      </div>
+      <p className="text-xs text-muted-foreground">La partita compare anche in AG Studio, con le stesse squadre. Per crearla serve la rete; poi la codifica funziona anche senza.</p>
+    </section>
   );
 }

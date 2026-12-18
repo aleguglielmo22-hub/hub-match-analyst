@@ -6,6 +6,7 @@ import { getCurrentWorkspace } from "@/lib/supabase/queries";
 import { actionClock, isOwnCode, type CodingEventRow, type PanelData, type Side, type SubtagGroupRow } from "@/lib/live/coding";
 import { DATA_PANEL_NAME, type Family } from "@/lib/live/panel";
 import type { Halves } from "@/lib/live/game-clock";
+import { findByName } from "@/lib/lookups/names";
 
 /**
  * Codifica dal vivo dall'iPad o dal telefono: stesse tabelle di AG Studio (migrazione 0019).
@@ -208,4 +209,77 @@ export async function syncLiveOps(raw: unknown): Promise<{ done: string[]; error
   } catch (e) {
     return { done, error: e instanceof Error ? e.message : "Invio non riuscito" };
   }
+}
+
+// ----- Nuova partita direttamente dall'iPad (stesse squadre, competizioni e stagioni di AG Studio) -----
+
+export type LiveLookups = { teams: { id: string; nome: string }[]; competitions: { id: string; nome: string }[]; seasons: { id: string; label: string }[] };
+
+export async function listLiveLookups(): Promise<LiveLookups> {
+  const { ws, supabase } = await context();
+  const [t, c, s] = await Promise.all([
+    supabase.from("teams").select("id, nome").eq("workspace_id", ws).order("nome").limit(2000),
+    supabase.from("competitions").select("id, nome").eq("workspace_id", ws).order("nome").limit(500),
+    supabase.from("seasons").select("id, label").eq("workspace_id", ws).order("label", { ascending: false }).limit(100),
+  ]);
+  for (const r of [t, c, s]) if (r.error) throw new Error(r.error.message);
+  return { teams: t.data ?? [], competitions: c.data ?? [], seasons: s.data ?? [] };
+}
+
+/** Squadra o competizione con quel nome: quella che c'è già (maiuscole e spazi non contano), altrimenti nuova. */
+async function findOrCreate(supabase: Sb, ws: string, table: "teams" | "competitions", rawName: string): Promise<{ id: string; nome: string }> {
+  const name = rawName.trim();
+  if (!name || name.length > 100) throw new Error("Nome non valido.");
+  const find = async () => {
+    const { data, error } = await supabase.from(table).select("id, nome").eq("workspace_id", ws).limit(5000);
+    if (error) throw new Error(error.message);
+    return findByName((data ?? []).map((r) => ({ ...r, label: r.nome })), name);
+  };
+  const existing = await find();
+  if (existing) return { id: existing.id, nome: existing.nome };
+  const { data, error } = await supabase.from(table).insert({ workspace_id: ws, nome: name }).select("id, nome").single();
+  if (error || !data) {
+    const raced = error?.code === "23505" ? await find() : undefined; // creata nello stesso istante da un'altra parte
+    if (raced) return { id: raced.id, nome: raced.nome };
+    throw new Error(error?.message ?? "Creazione non riuscita");
+  }
+  return data;
+}
+
+const newMatchSchema = z.object({
+  home: z.string().trim().min(1).max(100),
+  away: z.string().trim().min(1).max(100),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  competition: z.string().trim().max(100).nullable(),
+  seasonId: uuid.nullable(),
+  mySide: z.enum(["home", "away"]),
+});
+
+/** Crea la partita (e, se servono, le squadre e la competizione) e la restituisce già pronta per la codifica. */
+export async function createLiveMatch(raw: unknown): Promise<LiveMatchItem> {
+  const p = newMatchSchema.parse(raw);
+  const { ws, supabase } = await context();
+  const home = await findOrCreate(supabase, ws, "teams", p.home);
+  const away = await findOrCreate(supabase, ws, "teams", p.away);
+  if (home.id === away.id) throw new Error("Le due squadre devono essere diverse.");
+  const comp = p.competition ? await findOrCreate(supabase, ws, "competitions", p.competition) : null;
+  const { data, error } = await supabase
+    .from("matches")
+    .insert({
+      workspace_id: ws,
+      tipo: "partita",
+      home_team_id: home.id,
+      away_team_id: away.id,
+      data_partita: p.date,
+      competition_id: comp?.id ?? null,
+      season_id: p.seasonId,
+      preferred_team_id: p.mySide === "home" ? home.id : away.id,
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(error?.message ?? "Partita non creata");
+  return {
+    id: data.id,
+    label: [p.date ? p.date.split("-").reverse().join("/") : null, `${home.nome} – ${away.nome}`].filter(Boolean).join(" · "),
+  };
 }
